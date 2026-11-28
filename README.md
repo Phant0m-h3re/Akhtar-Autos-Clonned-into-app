@@ -6,7 +6,7 @@ This repository is **independent** of the original web application:
 
 | | Web (original) | Desktop (this repo) |
 |---|---|---|
-| Repository | [akhtar-autoparts-manager](https://github.com/Pucker808/akhtar-autoparts-manager) | [Akhtar-Autos-Clonned-into-app](https://github.com/Pucker808/Akhtar-Autos-Clonned-into-app) |
+| Repository | [akhtar-autoparts-manager](https://github.com/phant0m-h3re/akhtar-autoparts-manager) | [Akhtar-Autos-Clonned-into-app](https://github.com/phant0m-h3re/Akhtar-Autos-Clonned-into-app) |
 | Runtime | Browser / PWA (Vercel) | Tauri 2 native window |
 | Primary storage | IndexedDB (Dexie) | IndexedDB (Dexie) today; SQLite planned |
 | Target | Web | Windows 10/11 first; Android later |
