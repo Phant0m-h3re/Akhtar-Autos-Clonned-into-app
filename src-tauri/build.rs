@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rerun-if-env-changed=GOOGLE_DESKTOP_CLIENT_SECRET");
     // On MSVC, tauri-build's default manifest is attached to the app binary only,
     // so the unit-test executable fails to start (STATUS_ENTRYPOINT_NOT_FOUND:
     // it needs Common Controls v6). Embed the same manifest through the linker so

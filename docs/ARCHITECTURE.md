@@ -2,7 +2,7 @@
 
 ## Separation from web
 
-- Original web repo: `Pucker808/akhtar-autoparts-manager` (IndexedDB / Dexie, Vercel)
+- Original web repo: `phant0m-h3re/akhtar-autoparts-manager` (IndexedDB / Dexie, Vercel)
 - This repo: desktop-only. Do not push desktop changes into the web repo.
 
 ## Stack

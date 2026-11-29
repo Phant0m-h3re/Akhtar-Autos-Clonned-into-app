@@ -6,7 +6,7 @@ import { ensureDefaults, saveItem, setItemArchived, postSale, postPurchase, save
 import { formatPKR, toPaisa } from "../lib/money";
 import { stockSnapshot, summarize, receivablesTotal, payablesTotal } from "../lib/reports";
 import { periodRange, fDate } from "../lib/dates";
-import { connectGoogleDrive, disconnectGoogleDrive, driveConfigured, isGoogleDriveConnected, restoreGoogleDriveSession, uploadDriveBackup, restoreDriveBackup } from "../lib/googleDrive";
+import { ANDROID_DRIVE_MESSAGE, connectGoogleDrive, disconnectGoogleDrive, DriveConflictError, driveConfigured, drivePlatform, isGoogleDriveConnected, restoreGoogleDriveSession, uploadDriveBackup, restoreDriveBackup } from "../lib/googleDrive";
 import { ReceiptStudio } from "../components/receipt-studio";
 import { getAppTheme, saveAppTheme, getReceiptDesign, renderReceiptHtml, type AppTheme } from "../lib/receipt";
 import { getSettings } from "../lib/settings";
@@ -123,13 +123,15 @@ function Index() {
       await refresh();
       if (autoDrive && isGoogleDriveConnected()) {
         try {
-          const t = await uploadDriveBackup();
-          setLastDriveSync(t);
-          await db.meta.put({ key: "driveLastSync", value: t });
-          setDriveStatus("Synced");
+          const t = await uploadDriveBackup({ auto: true });
+          if (t) {
+            setLastDriveSync(t);
+            await db.meta.put({ key: "driveLastSync", value: t });
+            setDriveStatus("Synced");
+          }
         } catch (e) {
-          setDriveStatus("Upload pending: " + (e instanceof Error ? e.message : String(e)));
-          setMsg(ok + " (Drive upload pending)");
+          setDriveStatus(e instanceof DriveConflictError ? e.message : "Upload pending: " + (e instanceof Error ? e.message : String(e)));
+          setMsg(ok + (e instanceof DriveConflictError ? " (Drive par doosra backup hai, auto upload ruka)" : " (Drive upload pending)"));
         }
       }
     } catch (e) {
@@ -380,17 +382,18 @@ function Index() {
             </Panel>
             <Panel title="Google Drive">
               <p className="mb-3 text-sm text-slate-600">Connect one Google account. Backup is a snapshot in the Akhtar Autos Data folder — not live multi-device sync.</p>
-              {!driveConfigured() && <p className="mb-3 rounded bg-amber-50 p-3 text-sm">Google OAuth Client ID is not configured yet. Connection will work after the client ID is set.</p>}
+              {drivePlatform() === "android" && <p className="mb-3 rounded bg-amber-50 p-3 text-sm">{ANDROID_DRIVE_MESSAGE}</p>}
+              {drivePlatform() === "web" && !driveConfigured() && <p className="mb-3 rounded bg-amber-50 p-3 text-sm">Google OAuth Client ID is not configured yet. Connection will work after the client ID is set.</p>}
               <div className="mb-3 flex flex-wrap items-center gap-2"><span className={"rounded px-3 py-1 text-xs " + (driveConnected ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600")}>{driveConnected ? "Connected" : "Not connected"}</span><span className="text-xs text-slate-500">{driveStatus}</span></div>
               <div className="flex flex-wrap gap-2">
                 <button disabled={!driveConfigured()} className="rounded bg-amber-500 px-4 py-2 disabled:opacity-40" onClick={() => void (async () => { try { await connectGoogleDrive(); setDriveConnected(true); setDriveStatus("Google Drive connected"); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })()}>Connect Google Drive</button>
-                <button disabled={!driveConnected} className="rounded border px-4 py-2 disabled:opacity-40" onClick={() => { disconnectGoogleDrive(); setDriveConnected(false); setDriveStatus("Disconnected"); }}>Disconnect</button>
+                <button disabled={!driveConnected} className="rounded border px-4 py-2 disabled:opacity-40" onClick={() => void (async () => { try { await disconnectGoogleDrive(); setDriveConnected(false); setDriveStatus("Disconnected"); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })()}>Disconnect</button>
               </div>
               <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={autoDrive} onChange={(e) => { setAutoDrive(e.target.checked); void db.meta.put({ key: "driveAutoUpload", value: e.target.checked }); }} /> Automatically upload after each saved change</label>
               <p className="mt-2 text-xs text-slate-500">Last sync: {lastDriveSync ? new Date(lastDriveSync).toLocaleString() : "Never"}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button disabled={!driveConnected} className="rounded bg-slate-800 px-4 py-2 text-white disabled:opacity-40" onClick={() => void (async () => { try { const t = await uploadDriveBackup(); setLastDriveSync(t); await db.meta.put({ key: "driveLastSync", value: t }); setDriveStatus("Backup uploaded"); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })()}>Upload / Sync Now</button>
-                <button disabled={!driveConnected} className="rounded border px-4 py-2 disabled:opacity-40" onClick={() => { void (async () => { if (!(await askConfirm("Drive backup will replace all records on this device. Download a local backup first. Continue?"))) return;  try { const t = await restoreDriveBackup(); setLastDriveSync(t); setDriveStatus("Restore complete"); await refresh(); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })(); }}>Import / Restore from Drive</button>
+                <button disabled={!driveConnected} className="rounded bg-slate-800 px-4 py-2 text-white disabled:opacity-40" onClick={() => void (async () => { try { const t = await uploadDriveBackup({ confirmReplace: (when) => askConfirm("Drive par pehle se ek backup hai (" + new Date(when).toLocaleString() + ") jo is computer ne upload ya restore nahi kiya. Naya backup upload karne par purana backup naam badal kar mehfooz rahega, delete nahi hoga. Continue?") }); if (!t) { setDriveStatus("Upload cancel kiya, Drive ka backup jaisa tha waisa hai."); return; } setLastDriveSync(t); await db.meta.put({ key: "driveLastSync", value: t }); setDriveStatus("Backup uploaded"); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })()}>Upload / Sync Now</button>
+                <button disabled={!driveConnected} className="rounded border px-4 py-2 disabled:opacity-40" onClick={() => { void (async () => { if (!(await askConfirm("Drive backup is device ke saare records replace kar dega. App pehle khud safety backup bana legi; wo na bana to restore nahi hoga. Continue?"))) return;  try { const t = await restoreDriveBackup(); setLastDriveSync(t); setDriveStatus("Restore complete"); await refresh(); } catch (e) { setDriveStatus(e instanceof Error ? e.message : String(e)); } })(); }}>Import / Restore from Drive</button>
               </div>
             </Panel>
             <UpdatePanel />

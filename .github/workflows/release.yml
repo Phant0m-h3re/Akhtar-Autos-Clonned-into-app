@@ -1,7 +1,8 @@
 name: Release (Windows update)
 
 # Publishes a signed installer and latest.json. Installed apps pick it up from there.
-# Before running: raise "version" in src-tauri/tauri.conf.json, package.json and Cargo.toml.
+# Before running: raise "version" in src-tauri/tauri.conf.json, package.json, Cargo.toml and Cargo.lock.
+# Needs repository secrets TAURI_SIGNING_PRIVATE_KEY and GOOGLE_DESKTOP_CLIENT_SECRET.
 on:
   workflow_dispatch:
   push:
@@ -32,10 +33,16 @@ jobs:
         shell: bash
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          GOOGLE_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$KEY" ]; then
             echo "::error::Repository secret TAURI_SIGNING_PRIVATE_KEY is missing."
+            exit 1
+          fi
+          # A release built without it would ship a Google Drive button that cannot log in.
+          if [ -z "$GOOGLE_SECRET" ]; then
+            echo "::error::Repository secret GOOGLE_DESKTOP_CLIENT_SECRET is missing (needed for Google Drive login in the Windows app)."
             exit 1
           fi
           VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
@@ -63,6 +70,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # Read by the Rust build (option_env!) so it is compiled in and never stored in the repository.
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         with:
           tauriScript: bunx tauri
           args: --bundles nsis --config src-tauri/tauri.release.conf.json

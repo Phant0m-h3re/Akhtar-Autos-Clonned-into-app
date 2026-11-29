@@ -1,30 +1,42 @@
-# Google Drive backup setup
+# Google Drive backup
 
-The app keeps its working database in the browser (IndexedDB). Google Drive provides a portable backup and restore point in the owner's own Drive.
+Drive keeps one snapshot of the shop data (`akhtar-autos-backup.json` in the **Akhtar Autos Data** folder) in the owner's own Google Drive. It is a backup and restore point, not live multi-device sync. The app only asks for the limited `drive.file` scope.
 
-## Configure Google OAuth once
+## How sign-in works per platform
 
-1. Open Google Cloud Console and create/select a project.
-2. Enable the Google Drive API.
-3. Configure the OAuth consent screen for the intended owner account.
-4. Create an OAuth Client ID with application type **Web application**.
-5. Add the exact local development origin (for example `http://localhost:8080`) to Authorized JavaScript origins. Add the production site origin too after deployment.
-6. Put the client ID in a local `.env` file as `VITE_GOOGLE_CLIENT_ID=...` (see `.env.example`).
-7. Restart the dev server.
+| Where | Sign-in | Stays signed in |
+| --- | --- | --- |
+| Installed Windows app | Rust login (`src-tauri/src/google_auth.rs`): system browser, loopback `127.0.0.1`, PKCE, `state` check | Refresh token in Windows Credential Manager; the app refreshes silently and retries once after a 401 |
+| Web build | Google Identity popup (`VITE_GOOGLE_CLIENT_ID`) | Session only; may need Connect again |
+| Android app | Not available (the button says so) | n/a |
 
-The app requests the limited `drive.file` scope. It creates an **Akhtar Autos Data** folder and keeps one `akhtar-autos-backup.json` snapshot there.
+## One-time setup (owner)
 
-## Use
+The OAuth client is a **Desktop app** client in Google Cloud Console (project with the Drive API enabled). The client ID is public and lives in the code. Google's Desktop clients still need the client secret when exchanging the login code, so it is supplied at build time and never committed (the repository is public):
 
-- Connect Google Drive from Settings.
-- Turn on Automatic upload to upload a fresh snapshot after each successful app transaction.
-- Use Upload / Sync Now for a manual snapshot.
-- On a new device, connect the same owner's Google account and choose Import / Restore from Drive.
+1. Google Cloud Console > APIs & Services > Credentials > open the Desktop OAuth client > copy **Client secret**.
+2. GitHub repository > Settings > Secrets and variables > Actions > **New repository secret**.
+3. Name: `GOOGLE_DESKTOP_CLIENT_SECRET`, value: the client secret. Save.
+4. Run the **Release (Windows update)** workflow. It stops with an error if the secret is missing, and passes it to the Rust build as an environment variable.
 
-## Important behavior
+Everything else in CI (tests, Android build) runs without this secret. A local build without it simply shows "Google Drive ki setting shamil nahi hai" when Connect is pressed.
 
-- The browser database remains the working copy; Drive stores a snapshot backup. It is not a live shared database or simultaneous multi-device merge.
-- The app now attempts to restore the Google authorization silently when it opens, and retries once after an expired-token response. If Google cannot silently authorize (for example, the Google account signed out, consent revoked, or the testing authorization is no longer valid), the owner must connect again.
-- This browser-only flow does not store a permanent refresh token. A guaranteed long-lived connection would require a secure server-side OAuth callback and encrypted refresh-token storage.
-- Restore replaces the current device's app tables. Download a local backup first if its data may be needed.
-- Do not use the app for live shop accounting until the project has been built and tested with real workflows and a recovery copy.
+To test the browser build locally, put `VITE_GOOGLE_CLIENT_ID=...` (a **Web application** client) in `.env` (see `.env.example`).
+
+## Protection against overwriting a backup
+
+The app remembers the Drive file id and `modifiedTime` it last uploaded or restored. Before every upload it compares them with the file now in Drive:
+
+- Same file, same time: upload replaces it.
+- No file in Drive: upload creates it.
+- Anything else (another computer saved, or this is a fresh install with an older Drive backup): **automatic upload stops** and shows a message. A manual **Upload / Sync Now** asks first; if confirmed, the old file is renamed to `akhtar-autos-backup-purana-<time>.json` and kept, never deleted.
+
+## Restore
+
+Restore checks the Drive file first (format and all tables). In the installed apps it then writes a safety backup (`pre-restore-backups/before-drive-restore-*.json` in the app data folder); **if that safety backup fails, nothing is restored**. Only then are the app tables replaced.
+
+## Limits
+
+- Snapshot only; two computers editing at once are not merged.
+- If Google revokes access or the saved login expires, press Connect Google Drive again.
+- The check-then-upload step is not atomic: two computers uploading at the very same moment could still race.

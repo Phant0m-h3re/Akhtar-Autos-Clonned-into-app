@@ -7,6 +7,9 @@
 
 mod db;
 mod db_tx;
+mod drive_commands;
+#[cfg(desktop)]
+mod google_auth;
 mod storage;
 
 #[tauri::command]
@@ -143,7 +146,11 @@ fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
         query_batches_fifo,
         query_stock_qty,
         get_db_row,
-        list_db_rows
+        list_db_rows,
+        drive_commands::google_connect,
+        drive_commands::google_has_login,
+        drive_commands::google_access_token,
+        drive_commands::google_disconnect
     ])
 }
 
