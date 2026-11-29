@@ -1,6 +1,6 @@
 [package]
 name = "akhtar-autos-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Akhtar Autos Desktop — offline shop management"
 authors = ["Akhtar Autos"]
 edition = "2021"
