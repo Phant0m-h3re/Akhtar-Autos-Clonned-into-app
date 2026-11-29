@@ -13,7 +13,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use sha2::{Digest, Sha256};
 
 /// A client ID identifies the app and is not a secret.
-const CLIENT_ID: &str = "921834328954-i2ko7osf86o8gq08fuua8vg2s865b8ev.apps.googleusercontent.com";
+const CLIENT_ID: &str = "921834328954-9n8ng8ie43ejgo5encv2eodvabqjuer5.apps.googleusercontent.com";
 /// Supplied at build time so that it never enters the public repository.
 const CLIENT_SECRET: Option<&str> = option_env!("GOOGLE_DESKTOP_CLIENT_SECRET");
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
