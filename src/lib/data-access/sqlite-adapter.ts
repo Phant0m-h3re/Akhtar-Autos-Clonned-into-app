@@ -109,10 +109,7 @@ export async function sqliteExportTable(
   return invoke<Record<string, unknown>[]>("export_db_table", { path, table });
 }
 
-export async function sqliteBackup(
-  source: string,
-  destination: string,
-): Promise<BackupReport> {
+export async function sqliteBackup(source: string, destination: string): Promise<BackupReport> {
   requireTauri();
   return invoke<BackupReport>("backup_database", { source, destination });
 }

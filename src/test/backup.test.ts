@@ -9,7 +9,9 @@ const file = (data: unknown) => ({ text: async () => JSON.stringify(data) }) as 
 
 describe("backup file restore", () => {
   beforeEach(async () => {
-    await db.delete(); await db.open(); await ensureDefaults();
+    await db.delete();
+    await db.open();
+    await ensureDefaults();
     await saveParty("customers", { name: "Ali" });
   });
   it("restores a downloaded backup", async () => {
@@ -26,7 +28,9 @@ describe("backup file restore", () => {
   });
   it("keeps current records when the file is incomplete", async () => {
     const { audit: _unused, ...broken } = await buildBackupPayload();
-    await expect(importBackupFile(file({ ...broken, customers: [] }))).rejects.toThrow(/missing table/);
+    await expect(importBackupFile(file({ ...broken, customers: [] }))).rejects.toThrow(
+      /missing table/,
+    );
     expect(await db.customers.count()).toBe(1);
   });
 });

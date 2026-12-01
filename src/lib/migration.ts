@@ -14,11 +14,7 @@
  * Dexie remains the live default until cutover approval.
  */
 import { db, DATA_TABLES } from "./db";
-import {
-  SQLITE_TABLE_ORDER,
-  type ImportReport,
-  type SqliteTableName,
-} from "./data-access/types";
+import { SQLITE_TABLE_ORDER, type ImportReport, type SqliteTableName } from "./data-access/types";
 import * as sqlite from "./data-access/sqlite-adapter";
 import { isTauriRuntime } from "./persistence";
 
@@ -102,7 +98,13 @@ export function dexieRowToSqlite(
     if (v === undefined) continue;
     assertJsonSafe(v, `${label}.${k}`);
     // Line arrays become JSON text columns
-    if ((table === "sales" || table === "saleReturns" || table === "purchases" || table === "purchaseReturns") && k === "lines") {
+    if (
+      (table === "sales" ||
+        table === "saleReturns" ||
+        table === "purchases" ||
+        table === "purchaseReturns") &&
+      k === "lines"
+    ) {
       out["lines_json"] = JSON.stringify(v);
       continue;
     }

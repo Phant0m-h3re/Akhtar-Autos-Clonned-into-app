@@ -3,7 +3,11 @@
  * Prefer in-app / Tauri dialogs over browser prompt/confirm/window.open.
  * Falls back to browser APIs when not running inside Tauri.
  */
-import { ask as tauriAsk, confirm as tauriConfirm, message as tauriMessage } from "@tauri-apps/plugin-dialog";
+import {
+  ask as tauriAsk,
+  confirm as tauriConfirm,
+  message as tauriMessage,
+} from "@tauri-apps/plugin-dialog";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

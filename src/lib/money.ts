@@ -3,7 +3,9 @@ export type Paisa = number;
 
 export function toPaisa(input: string | number): Paisa {
   if (typeof input === "number") return Math.round(input * 100);
-  const s = String(input).replace(/[,\s]/g, "").replace(/^rs\.?/i, "");
+  const s = String(input)
+    .replace(/[,\s]/g, "")
+    .replace(/^rs\.?/i, "");
   if (s === "" || s === "-") return 0;
   if (!/^-?\d*(\.\d{0,2})?\d*$/.test(s)) return NaN;
   const neg = s.startsWith("-");

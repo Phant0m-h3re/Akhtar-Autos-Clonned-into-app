@@ -61,7 +61,10 @@ async function loadHandle(): Promise<FileSystemDirectoryHandle | null> {
   return h;
 }
 
-async function ensurePermission(handle: FileSystemDirectoryHandle, mode: "read" | "readwrite"): Promise<boolean> {
+async function ensurePermission(
+  handle: FileSystemDirectoryHandle,
+  mode: "read" | "readwrite",
+): Promise<boolean> {
   const opts = { mode } as any;
   const anyHandle = handle as any;
   if (typeof anyHandle.queryPermission === "function") {
@@ -82,13 +85,15 @@ async function ensurePermission(handle: FileSystemDirectoryHandle, mode: "read" 
 
 export async function pickLocalFolder(): Promise<string> {
   if (!supportsDirectoryPicker()) {
-    throw new Error("This browser cannot choose a folder. Use Chrome or Edge on a PC, or the desktop app.");
+    throw new Error(
+      "This browser cannot choose a folder. Use Chrome or Edge on a PC, or the desktop app.",
+    );
   }
-  const handle = await (window as any).showDirectoryPicker({
+  const handle = (await (window as any).showDirectoryPicker({
     id: "akhtar-autos-data",
     mode: "readwrite",
     startIn: "documents",
-  }) as FileSystemDirectoryHandle;
+  })) as FileSystemDirectoryHandle;
   const ok = await ensurePermission(handle, "readwrite");
   if (!ok) throw new Error("Permission to write to the folder was denied.");
   await saveHandle(handle);
@@ -180,14 +185,18 @@ export async function restoreLocalBackup(): Promise<string> {
   if (payload.app !== "Akhtar Autos" || !payload.formatVersion) {
     throw new Error("Backup file is not a valid Akhtar Autos snapshot.");
   }
-  await db.transaction("rw", DATA_TABLES.map((name) => db.table(name)), async () => {
-    for (const name of DATA_TABLES) {
-      const rows = payload[name];
-      if (!Array.isArray(rows)) throw new Error("Backup is missing table: " + name);
-      await db.table(name).clear();
-      if (rows.length) await db.table(name).bulkAdd(rows);
-    }
-  });
+  await db.transaction(
+    "rw",
+    DATA_TABLES.map((name) => db.table(name)),
+    async () => {
+      for (const name of DATA_TABLES) {
+        const rows = payload[name];
+        if (!Array.isArray(rows)) throw new Error("Backup is missing table: " + name);
+        await db.table(name).clear();
+        if (rows.length) await db.table(name).bulkAdd(rows);
+      }
+    },
+  );
   const stamp = payload.exportedAt || new Date().toISOString();
   await db.meta.put({ key: LAST_META_KEY, value: stamp });
   return stamp;
@@ -225,13 +234,17 @@ export async function importBackupFile(file: File): Promise<string> {
   if (payload.app !== "Akhtar Autos" || !(payload.formatVersion || payload.version === 1)) {
     throw new Error("File is not a valid Akhtar Autos backup.");
   }
-  await db.transaction("rw", DATA_TABLES.map((name) => db.table(name)), async () => {
-    for (const name of DATA_TABLES) {
-      const rows = payload[name];
-      if (!Array.isArray(rows)) throw new Error("Backup is missing table: " + name);
-      await db.table(name).clear();
-      if (rows.length) await db.table(name).bulkAdd(rows);
-    }
-  });
+  await db.transaction(
+    "rw",
+    DATA_TABLES.map((name) => db.table(name)),
+    async () => {
+      for (const name of DATA_TABLES) {
+        const rows = payload[name];
+        if (!Array.isArray(rows)) throw new Error("Backup is missing table: " + name);
+        await db.table(name).clear();
+        if (rows.length) await db.table(name).bulkAdd(rows);
+      }
+    },
+  );
   return payload.exportedAt || new Date().toISOString();
 }

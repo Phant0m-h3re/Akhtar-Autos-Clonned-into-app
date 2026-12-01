@@ -2,7 +2,9 @@
 // playwright-core is installed outside the project (PW_DIR) so the lockfile is untouched.
 const fs = require("node:fs");
 const path = require("node:path");
-const { chromium, _android } = require(path.join(process.env.PW_DIR, "node_modules", "playwright-core"));
+const { chromium, _android } = require(
+  path.join(process.env.PW_DIR, "node_modules", "playwright-core"),
+);
 
 const [platform, phase, shot] = process.argv.slice(2);
 const SKU = "SMOKE-BP-1";
@@ -51,7 +53,8 @@ async function openPage() {
       const target = path.join(process.env.RUNNER_TEMP || ".", "smoke-backup.json");
       await (await pending).saveAs(target);
       const backup = JSON.parse(fs.readFileSync(target, "utf8"));
-      if (!backup.items.some((i) => i.sku === SKU)) throw new Error("Backup does not contain the item");
+      if (!backup.items.some((i) => i.sku === SKU))
+        throw new Error("Backup does not contain the item");
     }
     if (phase === "update") {
       // The banner appears by itself; the app closes while the installer runs.

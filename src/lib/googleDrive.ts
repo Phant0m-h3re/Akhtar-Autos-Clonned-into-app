@@ -14,16 +14,24 @@ let pendingReject: ((error: Error) => void) | null = null;
 
 function loadScript(src: string) {
   return new Promise<void>((resolve, reject) => {
-    if (document.querySelector('script[data-google-identity]')) { resolve(); return; }
+    if (document.querySelector("script[data-google-identity]")) {
+      resolve();
+      return;
+    }
     const script = document.createElement("script");
-    script.src = src; script.async = true; script.defer = true;
+    script.src = src;
+    script.async = true;
+    script.defer = true;
     script.dataset["googleIdentity"] = "true";
-    script.onload = () => resolve(); script.onerror = () => reject(new Error("Google sign-in library load nahi hui."));
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Google sign-in library load nahi hui."));
     document.head.appendChild(script);
   });
 }
 declare global {
-  interface Window { google?: any }
+  interface Window {
+    google?: any;
+  }
 }
 export type DrivePlatform = "web" | "desktop" | "android";
 /** Installed Windows app uses the Rust login; Android has none; the browser uses Google Identity. */
@@ -38,23 +46,33 @@ export function driveConfigured() {
   return Boolean(CLIENT_ID);
 }
 export const ANDROID_DRIVE_MESSAGE = "Google Drive Android par abhi available nahi hai.";
-const desktopToken = (forceRefresh: boolean) => invoke<string>("google_access_token", { forceRefresh });
+const desktopToken = (forceRefresh: boolean) =>
+  invoke<string>("google_access_token", { forceRefresh });
 async function requestGoogleToken(prompt: "" | "consent"): Promise<string> {
-  if (!CLIENT_ID) throw new Error("Google Drive connect karne ke liye VITE_GOOGLE_CLIENT_ID configure karna zaroori hai.");
+  if (!CLIENT_ID)
+    throw new Error(
+      "Google Drive connect karne ke liye VITE_GOOGLE_CLIENT_ID configure karna zaroori hai.",
+    );
   await loadScript("https://accounts.google.com/gsi/client");
   const google = window.google;
   if (!google?.accounts?.oauth2) throw new Error("Google authorization library available nahi.");
   return new Promise((resolve, reject) => {
-    pendingResolve = resolve; pendingReject = reject;
+    pendingResolve = resolve;
+    pendingReject = reject;
     tokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPE, callback: (response: any) => {
+      client_id: CLIENT_ID,
+      scope: SCOPE,
+      callback: (response: any) => {
         if (response.error || !response.access_token) {
-          pendingReject?.(new Error(response.error_description || response.error || "Google sign-in required."));
+          pendingReject?.(
+            new Error(response.error_description || response.error || "Google sign-in required."),
+          );
         } else {
           accessToken = response.access_token;
           pendingResolve?.(accessToken);
         }
-        pendingResolve = null; pendingReject = null;
+        pendingResolve = null;
+        pendingReject = null;
       },
     });
     tokenClient!.requestAccessToken({ prompt });
@@ -94,34 +112,63 @@ export async function restoreGoogleDriveSession(): Promise<boolean> {
   }
 }
 export async function disconnectGoogleDrive(): Promise<void> {
-  accessToken = ""; tokenClient = null;
+  accessToken = "";
+  tokenClient = null;
   if (drivePlatform() === "desktop") await invoke<void>("google_disconnect");
 }
-export function isGoogleDriveConnected() { return Boolean(accessToken); }
+export function isGoogleDriveConnected() {
+  return Boolean(accessToken);
+}
 /** After a 401: the installed app forces a refresh; the browser asks Google again silently. */
 async function refreshAccessToken(): Promise<boolean> {
   if (drivePlatform() === "desktop") {
-    try { accessToken = await desktopToken(true); return true; } catch { accessToken = ""; return false; }
+    try {
+      accessToken = await desktopToken(true);
+      return true;
+    } catch {
+      accessToken = "";
+      return false;
+    }
   }
   return restoreGoogleDriveSession();
 }
 async function authorizedFetch(url: string, init: RequestInit = {}) {
-  if (!accessToken && !(await restoreGoogleDriveSession())) throw new Error("Google Drive session expire hai. Settings mein Connect Google Drive press karein.");
-  const send = () => fetch(url, { ...init, headers: { Authorization: "Bearer " + accessToken, ...(init.headers || {}) } });
+  if (!accessToken && !(await restoreGoogleDriveSession()))
+    throw new Error(
+      "Google Drive session expire hai. Settings mein Connect Google Drive press karein.",
+    );
+  const send = () =>
+    fetch(url, {
+      ...init,
+      headers: { Authorization: "Bearer " + accessToken, ...(init.headers || {}) },
+    });
   let response = await send();
-  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  if (response.status === 401 && (await refreshAccessToken())) response = await send();
   return response;
 }
 async function api(path: string, init: RequestInit = {}) {
   const response = await authorizedFetch("https://www.googleapis.com/drive/v3/" + path, init);
-  if (!response.ok) throw new Error("Google Drive error: " + response.status + " " + (await response.text()).slice(0, 250));
+  if (!response.ok)
+    throw new Error(
+      "Google Drive error: " + response.status + " " + (await response.text()).slice(0, 250),
+    );
   return response;
 }
 async function findOrCreateFolder(): Promise<string> {
-  const q = encodeURIComponent("name='" + FOLDER_NAME + "' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  const q = encodeURIComponent(
+    "name='" +
+      FOLDER_NAME +
+      "' and mimeType='application/vnd.google-apps.folder' and trashed=false",
+  );
   const found = await (await api("files?q=" + q + "&fields=files(id,name)&pageSize=10")).json();
   if (found.files?.length) return (found.files as DriveFile[])[0]!.id;
-  const created = await (await api("files?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) })).json();
+  const created = await (
+    await api("files?fields=id", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+    })
+  ).json();
   return created.id as string;
 }
 const META_FILE_ID = "driveLastFileId";
@@ -132,31 +179,43 @@ export type RemoteBackup = { id: string; modifiedTime: string };
 export class DriveConflictError extends Error {
   readonly remoteModified: string;
   constructor(remoteModified: string) {
-    super("Drive par doosra backup mojood hai jo is computer ne upload ya restore nahi kiya. Auto upload ruk gaya, purana backup mehfooz hai.");
+    super(
+      "Drive par doosra backup mojood hai jo is computer ne upload ya restore nahi kiya. Auto upload ruk gaya, purana backup mehfooz hai.",
+    );
     this.name = "DriveConflictError";
     this.remoteModified = remoteModified;
   }
 }
 
 /** Overwrite only when the Drive file is exactly the one this computer last saw. */
-export function decideUpload(remote: RemoteBackup | null, tracked: RemoteBackup | null): "create" | "overwrite" | "conflict" {
+export function decideUpload(
+  remote: RemoteBackup | null,
+  tracked: RemoteBackup | null,
+): "create" | "overwrite" | "conflict" {
   if (!remote) return "create";
-  if (tracked && tracked.id === remote.id && tracked.modifiedTime === remote.modifiedTime) return "overwrite";
+  if (tracked && tracked.id === remote.id && tracked.modifiedTime === remote.modifiedTime)
+    return "overwrite";
   return "conflict";
 }
 
 async function readTracking(): Promise<RemoteBackup | null> {
   const id = (await db.meta.get(META_FILE_ID))?.value;
   const modifiedTime = (await db.meta.get(META_MODIFIED))?.value;
-  return typeof id === "string" && id && typeof modifiedTime === "string" && modifiedTime ? { id, modifiedTime } : null;
+  return typeof id === "string" && id && typeof modifiedTime === "string" && modifiedTime
+    ? { id, modifiedTime }
+    : null;
 }
 async function saveTracking(remote: RemoteBackup) {
   await db.meta.put({ key: META_FILE_ID, value: remote.id });
   await db.meta.put({ key: META_MODIFIED, value: remote.modifiedTime });
 }
 async function findBackupFile(folderId: string): Promise<RemoteBackup | null> {
-  const q = encodeURIComponent("name='" + BACKUP_NAME + "' and '" + folderId + "' in parents and trashed=false");
-  const found = await (await api("files?q=" + q + "&fields=files(id,name,modifiedTime)&pageSize=10")).json();
+  const q = encodeURIComponent(
+    "name='" + BACKUP_NAME + "' and '" + folderId + "' in parents and trashed=false",
+  );
+  const found = await (
+    await api("files?q=" + q + "&fields=files(id,name,modifiedTime)&pageSize=10")
+  ).json();
   const files = ((found.files as DriveFile[] | undefined) ?? []).filter((f) => f.modifiedTime);
   files.sort((a, b) => (b.modifiedTime || "").localeCompare(a.modifiedTime || ""));
   const newest = files[0];
@@ -177,22 +236,46 @@ export async function uploadDriveBackup(options: UploadOptions = {}): Promise<st
   const decision = decideUpload(existing, await readTracking());
   const payload = await buildBackupPayload();
   if (decision === "conflict" && existing) {
-    if (options.auto || !options.confirmReplace) throw new DriveConflictError(existing.modifiedTime);
+    if (options.auto || !options.confirmReplace)
+      throw new DriveConflictError(existing.modifiedTime);
     if (!(await options.confirmReplace(existing.modifiedTime))) return null;
-    const keptName = "akhtar-autos-backup-purana-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-    await api("files/" + existing.id + "?fields=id", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: keptName }) });
+    const keptName =
+      "akhtar-autos-backup-purana-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+    await api("files/" + existing.id + "?fields=id", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: keptName }),
+    });
   }
   const overwrite = decision === "overwrite" && existing;
-  const metadata = { name: BACKUP_NAME, mimeType: "application/json", parents: overwrite ? undefined : [folderId] };
+  const metadata = {
+    name: BACKUP_NAME,
+    mimeType: "application/json",
+    parents: overwrite ? undefined : [folderId],
+  };
   const boundary = "akhtar_autos_boundary";
   const body = new Blob([
-    "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) + "\r\n",
-    "--" + boundary + "\r\nContent-Type: application/json\r\n\r\n", JSON.stringify(payload), "\r\n--" + boundary + "--",
+    "--" +
+      boundary +
+      "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(metadata) +
+      "\r\n",
+    "--" + boundary + "\r\nContent-Type: application/json\r\n\r\n",
+    JSON.stringify(payload),
+    "\r\n--" + boundary + "--",
   ]);
   const base = "https://www.googleapis.com/upload/drive/v3/files";
-  const url = (overwrite ? base + "/" + existing.id : base) + "?uploadType=multipart&fields=id,modifiedTime";
-  const response = await authorizedFetch(url, { method: overwrite ? "PATCH" : "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body });
-  if (!response.ok) throw new Error("Backup upload failed: " + response.status + " " + (await response.text()).slice(0, 250));
+  const url =
+    (overwrite ? base + "/" + existing.id : base) + "?uploadType=multipart&fields=id,modifiedTime";
+  const response = await authorizedFetch(url, {
+    method: overwrite ? "PATCH" : "POST",
+    headers: { "Content-Type": "multipart/related; boundary=" + boundary },
+    body,
+  });
+  if (!response.ok)
+    throw new Error(
+      "Backup upload failed: " + response.status + " " + (await response.text()).slice(0, 250),
+    );
   const saved = (await response.json()) as DriveFile;
   const modifiedTime = saved.modifiedTime || new Date().toISOString();
   await saveTracking({ id: saved.id, modifiedTime });
@@ -204,25 +287,35 @@ export async function restoreDriveBackup(): Promise<string> {
   const file = await findBackupFile(folderId);
   if (!file) throw new Error("Connected Google Drive mein Akhtar Autos backup nahi mila.");
   const payload = await (await api("files/" + file.id + "?alt=media")).json();
-  if (payload.app !== "Akhtar Autos" || !payload.formatVersion) throw new Error("Drive backup format valid nahi.");
+  if (payload.app !== "Akhtar Autos" || !payload.formatVersion)
+    throw new Error("Drive backup format valid nahi.");
   for (const name of DATA_TABLES) {
-    if (!Array.isArray(payload[name])) throw new Error("Backup mein " + name + " table missing hai.");
+    if (!Array.isArray(payload[name]))
+      throw new Error("Backup mein " + name + " table missing hai.");
   }
   // In the installed apps, restore never runs unless the current data was saved first.
   if (drivePlatform() !== "web") {
     try {
       await writeSafetyBackup("pre-restore-backups", "before-drive-restore");
     } catch (e) {
-      throw new Error("Restore nahi hua: pehle ka data mehfooz karne wala safety backup nahi ban saka (" + (e instanceof Error ? e.message : String(e)) + "). Aap ka data jaisa tha waisa hi hai.");
+      throw new Error(
+        "Restore nahi hua: pehle ka data mehfooz karne wala safety backup nahi ban saka (" +
+          (e instanceof Error ? e.message : String(e)) +
+          "). Aap ka data jaisa tha waisa hi hai.",
+      );
     }
   }
-  await db.transaction("rw", DATA_TABLES.map((name) => db.table(name)), async () => {
-    for (const name of DATA_TABLES) {
-      const rows = payload[name] as unknown[];
-      await db.table(name).clear();
-      if (rows.length) await db.table(name).bulkAdd(rows);
-    }
-  });
+  await db.transaction(
+    "rw",
+    DATA_TABLES.map((name) => db.table(name)),
+    async () => {
+      for (const name of DATA_TABLES) {
+        const rows = payload[name] as unknown[];
+        await db.table(name).clear();
+        if (rows.length) await db.table(name).bulkAdd(rows);
+      }
+    },
+  );
   // The restored meta table came from the backup, so record what this computer now matches afterwards.
   await saveTracking(file);
   return file.modifiedTime;

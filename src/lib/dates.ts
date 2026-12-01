@@ -25,26 +25,49 @@ export function pkDateTimeToMs(s: string): number {
   return Date.parse(s + ":00Z") - PK_OFFSET;
 }
 
-const fmtDate = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", day: "2-digit", month: "short", year: "numeric" });
-const fmtDT = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+const fmtDate = new Intl.DateTimeFormat("en-PK", {
+  timeZone: "Asia/Karachi",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+const fmtDT = new Intl.DateTimeFormat("en-PK", {
+  timeZone: "Asia/Karachi",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
 export const fDate = (t?: number) => (t ? fmtDate.format(t) : "—");
 export const fDateTime = (t?: number) => (t ? fmtDT.format(t) : "—");
 
 export type Period = "today" | "yesterday" | "week" | "month" | "year" | "custom";
-export interface Range { from: number; to: number } // [from, to)
+export interface Range {
+  from: number;
+  to: number;
+} // [from, to)
 
 export function periodRange(p: Period, now: number, custom?: { from: string; to: string }): Range {
   const today = pkDayStart(now);
   const d = new Date(today + PK_OFFSET); // Karachi wall-clock midnight as UTC
   switch (p) {
-    case "today": return { from: today, to: today + DAY };
-    case "yesterday": return { from: today - DAY, to: today };
+    case "today":
+      return { from: today, to: today + DAY };
+    case "yesterday":
+      return { from: today - DAY, to: today };
     case "week": {
       const dow = (d.getUTCDay() + 6) % 7; // Monday start
       return { from: today - dow * DAY, to: today + DAY };
     }
-    case "month": return { from: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - PK_OFFSET, to: today + DAY };
-    case "year": return { from: Date.UTC(d.getUTCFullYear(), 0, 1) - PK_OFFSET, to: today + DAY };
+    case "month":
+      return {
+        from: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - PK_OFFSET,
+        to: today + DAY,
+      };
+    case "year":
+      return { from: Date.UTC(d.getUTCFullYear(), 0, 1) - PK_OFFSET, to: today + DAY };
     case "custom": {
       const f = custom?.from ? pkDateToMs(custom.from) : today;
       const t = custom?.to ? pkDateToMs(custom.to) + DAY : today + DAY;

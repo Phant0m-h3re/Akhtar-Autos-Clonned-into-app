@@ -34,9 +34,7 @@ export {
   setConfiguredSqlitePath,
 } from "../persistence";
 export { sqlite };
-export {
-  SQLITE_TABLE_ORDER,
-} from "./types";
+export { SQLITE_TABLE_ORDER } from "./types";
 
 export async function checkActiveDatabaseHealth(): Promise<DbHealth | null> {
   if (getPersistenceMode() !== "sqlite" || !isTauriRuntime()) {

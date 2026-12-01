@@ -17,7 +17,9 @@ function InstallButton({ update }: { update: Update }) {
     try {
       await installUpdate(update);
     } catch (e) {
-      setError("Update nahi ho saki. Internet check kar ke dobara try karein. (" + errorText(e) + ")");
+      setError(
+        "Update nahi ho saki. Internet check kar ke dobara try karein. (" + errorText(e) + ")",
+      );
       setBusy(false);
     }
   };
