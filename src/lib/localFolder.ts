@@ -24,8 +24,29 @@ function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/** File System Access API parts that TypeScript's DOM types do not include. */
+type DirectoryPickerWindow = Window & {
+  showDirectoryPicker?: (options: {
+    id: string;
+    mode: "readwrite";
+    startIn: "documents";
+  }) => Promise<FileSystemDirectoryHandle>;
+};
+type PermissionOptions = { mode: "read" | "readwrite" };
+type PermissionedHandle = {
+  queryPermission?: (options: PermissionOptions) => Promise<PermissionState>;
+  requestPermission?: (options: PermissionOptions) => Promise<PermissionState>;
+};
+
+function directoryPickerWindow(): DirectoryPickerWindow {
+  return window as DirectoryPickerWindow;
+}
+
 function supportsDirectoryPicker(): boolean {
-  return typeof window !== "undefined" && typeof (window as any).showDirectoryPicker === "function";
+  return (
+    typeof window !== "undefined" &&
+    typeof directoryPickerWindow().showDirectoryPicker === "function"
+  );
 }
 
 /**
@@ -57,7 +78,7 @@ async function saveHandle(handle: FileSystemDirectoryHandle | null) {
 async function loadHandle(): Promise<FileSystemDirectoryHandle | null> {
   const row = await db.meta.get(HANDLE_META_KEY);
   const h = row?.value as FileSystemDirectoryHandle | undefined;
-  if (!h || typeof (h as any).getFileHandle !== "function") return null;
+  if (!h || typeof h.getFileHandle !== "function") return null;
   return h;
 }
 
@@ -65,8 +86,8 @@ async function ensurePermission(
   handle: FileSystemDirectoryHandle,
   mode: "read" | "readwrite",
 ): Promise<boolean> {
-  const opts = { mode } as any;
-  const anyHandle = handle as any;
+  const opts: PermissionOptions = { mode };
+  const anyHandle = handle as FileSystemDirectoryHandle & PermissionedHandle;
   if (typeof anyHandle.queryPermission === "function") {
     let state = await anyHandle.queryPermission(opts);
     if (state === "granted") return true;
@@ -89,11 +110,11 @@ export async function pickLocalFolder(): Promise<string> {
       "This browser cannot choose a folder. Use Chrome or Edge on a PC, or the desktop app.",
     );
   }
-  const handle = (await (window as any).showDirectoryPicker({
+  const handle = await directoryPickerWindow().showDirectoryPicker!({
     id: "akhtar-autos-data",
     mode: "readwrite",
     startIn: "documents",
-  })) as FileSystemDirectoryHandle;
+  });
   const ok = await ensurePermission(handle, "readwrite");
   if (!ok) throw new Error("Permission to write to the folder was denied.");
   await saveHandle(handle);

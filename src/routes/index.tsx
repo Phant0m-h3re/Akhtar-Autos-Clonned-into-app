@@ -87,8 +87,8 @@ function Index() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [stock, setStock] = useState<any>(null);
-  const [summary, setSummary] = useState<any>(null);
+  const [stock, setStock] = useState<Awaited<ReturnType<typeof stockSnapshot>> | null>(null);
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof summarize>> | null>(null);
   const [rec, setRec] = useState(0);
   const [pay, setPay] = useState(0);
   const [msg, setMsg] = useState("");
@@ -164,9 +164,11 @@ function Index() {
       });
     }
     void getAppTheme().then(setTheme);
+    // Initial load only. refresh() is recreated on every render, so listing it would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function act(fn: () => Promise<any>, ok: string) {
+  async function act(fn: () => Promise<unknown>, ok: string) {
     if (busy) return;
     setBusy(true);
     try {
@@ -608,7 +610,7 @@ function Index() {
                 <Metric label="Supplier due" value={money(pay)} />
               </div>
               <Panel title="Low / out of stock">
-                {[...(stock?.out || []), ...(stock?.low || [])].map((x: any) => (
+                {[...(stock?.out || []), ...(stock?.low || [])].map((x) => (
                   <p key={x.item.id} className="border-b py-2 text-sm">
                     {x.item.name}: {x.qty} remaining
                   </p>
@@ -640,7 +642,7 @@ function Index() {
                       <td>{i.sku}</td>
                       <td>{money(i.cost)}</td>
                       <td>{money(i.price)}</td>
-                      <td>{stock?.rows.find((x: any) => x.item.id === i.id)?.qty || 0}</td>
+                      <td>{stock?.rows.find((x) => x.item.id === i.id)?.qty || 0}</td>
                       <td>
                         <EditButton kind="item" id={i.id} onSaved={corrected} />{" "}
                         <button

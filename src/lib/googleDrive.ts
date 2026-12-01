@@ -28,9 +28,24 @@ function loadScript(src: string) {
     document.head.appendChild(script);
   });
 }
+type TokenResponse = { access_token?: string; error?: string; error_description?: string };
+type TokenClientConfig = {
+  client_id: string;
+  scope: string;
+  callback: (response: TokenResponse) => void;
+};
+type GoogleIdentity = {
+  accounts?: {
+    oauth2?: {
+      initTokenClient: (config: TokenClientConfig) => {
+        requestAccessToken: (opts?: { prompt?: string }) => void;
+      };
+    };
+  };
+};
 declare global {
   interface Window {
-    google?: any;
+    google?: GoogleIdentity;
   }
 }
 export type DrivePlatform = "web" | "desktop" | "android";
@@ -55,14 +70,15 @@ async function requestGoogleToken(prompt: "" | "consent"): Promise<string> {
     );
   await loadScript("https://accounts.google.com/gsi/client");
   const google = window.google;
-  if (!google?.accounts?.oauth2) throw new Error("Google authorization library available nahi.");
+  const oauth2 = google?.accounts?.oauth2;
+  if (!oauth2) throw new Error("Google authorization library available nahi.");
   return new Promise((resolve, reject) => {
     pendingResolve = resolve;
     pendingReject = reject;
-    tokenClient = google.accounts.oauth2.initTokenClient({
+    tokenClient = oauth2.initTokenClient({
       client_id: CLIENT_ID,
       scope: SCOPE,
-      callback: (response: any) => {
+      callback: (response: TokenResponse) => {
         if (response.error || !response.access_token) {
           pendingReject?.(
             new Error(response.error_description || response.error || "Google sign-in required."),

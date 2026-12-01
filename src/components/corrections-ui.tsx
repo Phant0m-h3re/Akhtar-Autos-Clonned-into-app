@@ -679,7 +679,7 @@ const SHOWN_KEYS: Record<string, string> = {
 };
 
 /** "Field: old → new" for every visible value that differs. */
-export function describeChanges(before: unknown, after: unknown, prefix = ""): string[] {
+function describeChanges(before: unknown, after: unknown, prefix = ""): string[] {
   if (after === null) return ["Cancel kiya gaya"];
   if (typeof before !== "object" || before === null || typeof after !== "object") return [];
   const out: string[] = [];
